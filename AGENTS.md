@@ -25,3 +25,13 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   drop time. Test with disposable windows. Keep title text plain and treat
   compositor-supplied strings as data.
 - Commit at meaningful milestones. Update this file with verified behavior.
+
+## Prototype checks
+
+- `node --test tests/workspaces.test.cjs` covers per-monitor slot mapping,
+  workspaces on another output, and move-input validation.
+- Tested in the running Omarchy 4.5.0 shell with two displays and a disposable
+  terminal. Verified the bar click, a drag into an empty workspace on the other
+  display, drop cancellation, moving into and out of Scratchpad, selecting a
+  window then clicking a destination, and Escape. The visible workspaces stayed
+  selected during the moves.

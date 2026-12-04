@@ -15,14 +15,22 @@ Super+S and Super+Alt+S.
 Requires Omarchy 4.5 with Quickshell and Lua-configured Hyprland. Run from
 this repository on the desktop where you want the widget.
 
-```sh
-plugin="$HOME/.config/omarchy/plugins/io.github.naman1402.workspace-mover"
+```bash
+id=io.github.naman1402.workspace-mover
+plugin="$HOME/.config/omarchy/plugins/$id"
 omarchy plugin validate "$PWD" &&
   install -d "$plugin" &&
   install -m 644 manifest.json BarWidget.qml WorkspaceOverlay.qml Workspaces.js "$plugin/" &&
-  omarchy-shell shell rescanPlugins &&
-  omarchy plugin enable io.github.naman1402.workspace-mover --section left --after omarchy.workspaces
+  omarchy-shell shell rescanPlugins
+
+# Enable after Workspace Mover appears in the plugin list.
+omarchy plugin list
+omarchy plugin enable "$id" --section left --after omarchy.workspaces
 ```
 
 Remove it with `omarchy plugin remove io.github.naman1402.workspace-mover`.
 The plugin keeps no copy of your window list on disk.
+
+Omarchy can suppress bar clicks on a workspace with a fullscreen window.
+Open the overview from a workspace where the bar accepts input. Run
+`node --test tests/workspaces.test.cjs` for the model and move validation tests.

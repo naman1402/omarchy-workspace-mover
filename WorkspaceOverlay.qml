@@ -79,8 +79,9 @@ Item {
     }
 
     function iconPath(app) {
-        const desktop = DesktopEntries.heuristicLookup(app)
-        return Quickshell.iconPath(desktop?.icon || app, "application-x-executable")
+        const name = /^[\w.-]+$/.test(app) ? app : "application-x-executable"
+        const desktop = DesktopEntries.heuristicLookup(name)
+        return Quickshell.iconPath(desktop?.icon || name, "application-x-executable")
     }
 
     function updateDrag(window, point) {
@@ -215,6 +216,7 @@ Item {
         radius: root.gap
         color: targeted ? Qt.alpha(root.accent, 0.26) : Commons.Color.menu.selectedBackground
         border.color: targeted || activeFocus || destination.active ? root.accent : Qt.alpha(root.ink, 0.16)
+        Behavior on color { ColorAnimation { duration: Commons.Style.duration(110) } }
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: isScratchpad ? "Scratchpad" : destination.monitor + " workspace " + destination.label
@@ -339,9 +341,10 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: root.gap
 
-                                    RowLayout {
-                                        Label { text: section.modelData.label; font.bold: true }
-                                        Label { text: section.modelData.name; color: root.quiet }
+                                    Label {
+                                        text: root.groups.filter(group => group.label === section.modelData.label).length > 1
+                                            ? section.modelData.name : section.modelData.label
+                                        font.bold: true
                                     }
 
                                     GridLayout {
@@ -369,11 +372,11 @@ Item {
 
                     Label {
                         Layout.fillWidth: true
+                        Layout.preferredHeight: Commons.Style.space(20)
                         elide: Text.ElideRight
                         color: root.message ? Commons.Color.urgent : root.quiet
                         text: root.message || root.hoveredTitle || (root.selection
-                            ? "Choose a workspace for " + root.selection.title
-                            : "Drag a window or select it and choose a workspace")
+                            ? "Moving " + root.selection.title : "")
                     }
                 }
             }
