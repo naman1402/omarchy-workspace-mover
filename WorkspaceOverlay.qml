@@ -344,17 +344,6 @@ Item {
                     anchors.margins: root.gap * 2
                     spacing: root.gap
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Label {
-                            text: "Workspace Mover"
-                            font.bold: true
-                            font.pixelSize: Commons.Style.space(19)
-                        }
-                        Item { Layout.fillWidth: true }
-                        WorkspaceCountToggle {}
-                    }
-
                     Flickable {
                         id: viewport
                         Layout.fillWidth: true
@@ -374,6 +363,7 @@ Item {
                                 model: root.groups
                                 ColumnLayout {
                                     id: section
+                                    required property int index
                                     required property var modelData
                                     readonly property var visibleSlots: root.showAll ? modelData.slots
                                         : modelData.slots.filter((slot, index) => slot.slot ? slot.slot <= 5 : index < 5)
@@ -383,6 +373,7 @@ Item {
                                     spacing: root.gap
 
                                     RowLayout {
+                                        Layout.fillWidth: true
                                         Label {
                                             text: root.groups.filter(group => group.label === section.modelData.label).length > 1
                                                 ? section.modelData.name : section.modelData.label
@@ -393,6 +384,8 @@ Item {
                                             text: section.hiddenActive ? "● " + section.hiddenActive.label : ""
                                             color: root.accent
                                         }
+                                        Item { Layout.fillWidth: true }
+                                        WorkspaceCountToggle { visible: section.index === 0 }
                                     }
 
                                     GridLayout {
