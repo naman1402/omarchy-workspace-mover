@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Check the plugin manifest
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+
+          assert.equal(manifest.schemaVersion, 1);
+          const entryPoints = Object.values(manifest.entryPoints);
+          assert(entryPoints.length > 0, 'Expected at least one plugin entry point');
+          for (const file of entryPoints) {
+            assert(fs.statSync(file).isFile(), `Expected an entry point file at ${file}`);
+          }
+          JS
+      - name: Run workspace tests
+        run: node --test tests/workspaces.test.cjs

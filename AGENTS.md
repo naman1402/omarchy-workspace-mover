@@ -14,9 +14,11 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   slots. If an active slot is hidden, its number appears next to the display.
 - Super+Alt+W is the keyboard shortcut on the development machine. Ctrl+Z
   undoes the last successful window move in the current shell session.
-- Show one app icon per window, with its title available on hover and keyboard
-  focus. Drag an icon to any workspace card, including an empty slot, or select
-  the icon and choose a destination with the keyboard.
+- Start with app icons. Turn off Icons only to open the full-screen view with
+  compositor snapshots. Capture only while this view is open. Fall back to the
+  app icon if a window has no capture. Window titles appear on hover and focus.
+- Drag one window at a time to any workspace card, including an empty slot, or
+  select the window and choose a destination with the keyboard.
 - Show the shared Omarchy scratchpad as a drop target. Windows parked with the
   usual Omarchy keybindings are visible and can be moved back to a normal slot.
 - Keep the overview open after moves and let Escape dismiss it. Let Hyprland
@@ -31,6 +33,9 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   drop time. Test with disposable windows. Keep title text plain and treat
   compositor-supplied strings as data.
 - Commit at meaningful milestones. Update this file with verified behavior.
+- CI checks the manifest schema version, verifies that entry points exist, and
+  runs `node --test tests/workspaces.test.cjs`. Test QML and compositor behavior
+  in Omarchy. Capture README media using disposable windows.
 
 ## Prototype checks
 
@@ -46,3 +51,6 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   the external display kept the cursor at each click location.
 - Verified Show all and Show fewer, the indicator for a hidden active slot,
   and Ctrl+Z after reopening the overview and moving into or out of Scratchpad.
+- In a two-display demo on Omarchy 4.5, verified the icon and preview views and
+  two consecutive Scratchpad drops into workspace 3 in each view. Confirmed
+  both windows' final workspace IDs through Hyprland.
