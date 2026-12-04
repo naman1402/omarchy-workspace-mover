@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
@@ -13,6 +14,7 @@ Item {
 
     property var shell: null
     property bool opened: false
+    property bool showAll: false
     property ShellScreen output: null
     property var blocks: ({})
     property var targets: []
@@ -54,6 +56,7 @@ Item {
         output = Quickshell.screens.find(screen => screen.name === focused?.name)
             || Quickshell.screens[0] || null
         if (!output) return
+        showAll = false
         selection = null
         hoveredTitle = ""
         message = ""
@@ -147,6 +150,22 @@ Item {
         color: root.ink
         font.family: Commons.Style.font.family
         font.pixelSize: Commons.Style.font.body
+    }
+
+    component WorkspaceCountToggle: Controls.Button {
+        id: toggle
+        text: root.showAll ? "Show fewer" : "Show all"
+        checkable: true
+        checked: root.showAll
+        onClicked: root.showAll = checked
+        horizontalPadding: root.gap
+        verticalPadding: root.gap / 2
+        contentItem: Label { text: toggle.text; color: toggle.checked ? root.accent : root.quiet }
+        background: Rectangle {
+            radius: root.gap / 2
+            color: Commons.Color.menu.selectedBackground
+            border.color: toggle.activeFocus || toggle.hovered ? root.accent : Qt.alpha(root.ink, 0.16)
+        }
     }
 
     component WindowIcon: Rectangle {
@@ -325,10 +344,15 @@ Item {
                     anchors.margins: root.gap * 2
                     spacing: root.gap
 
-                    Label {
-                        text: "Workspace Mover"
-                        font.bold: true
-                        font.pixelSize: Commons.Style.space(19)
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            text: "Workspace Mover"
+                            font.bold: true
+                            font.pixelSize: Commons.Style.space(19)
+                        }
+                        Item { Layout.fillWidth: true }
+                        WorkspaceCountToggle {}
                     }
 
                     Flickable {
@@ -351,13 +375,24 @@ Item {
                                 ColumnLayout {
                                     id: section
                                     required property var modelData
+                                    readonly property var visibleSlots: root.showAll ? modelData.slots
+                                        : modelData.slots.filter((slot, index) => slot.slot ? slot.slot <= 5 : index < 5)
+                                    readonly property var hiddenActive: modelData.slots.find(slot =>
+                                        slot.active && !visibleSlots.includes(slot))
                                     Layout.fillWidth: true
                                     spacing: root.gap
 
-                                    Label {
-                                        text: root.groups.filter(group => group.label === section.modelData.label).length > 1
-                                            ? section.modelData.name : section.modelData.label
-                                        font.bold: true
+                                    RowLayout {
+                                        Label {
+                                            text: root.groups.filter(group => group.label === section.modelData.label).length > 1
+                                                ? section.modelData.name : section.modelData.label
+                                            font.bold: true
+                                        }
+                                        Label {
+                                            visible: section.hiddenActive !== undefined
+                                            text: section.hiddenActive ? "● " + section.hiddenActive.label : ""
+                                            color: root.accent
+                                        }
                                     }
 
                                     GridLayout {
@@ -367,7 +402,7 @@ Item {
                                         rowSpacing: root.gap
                                         columnSpacing: root.gap
                                         Repeater {
-                                            model: section.modelData.slots
+                                            model: section.visibleSlots
                                             WorkspaceCard {
                                                 required property var modelData
                                                 destination: modelData
