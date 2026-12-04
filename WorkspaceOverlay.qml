@@ -29,6 +29,7 @@ Item {
     property string hoveredTitle: ""
     property string message: ""
 
+    readonly property bool commandPending: workspaceProcess.running
     readonly property int gap: Commons.Style.space(8)
     readonly property color ink: Commons.Color.menu.text
     readonly property color quiet: Qt.alpha(ink, 0.68)
@@ -138,7 +139,7 @@ Item {
     }
 
     function runWorkspaceCommand(script, errorMessage, onSuccess) {
-        if (!script || workspaceProcess.running) return
+        if (!script || commandPending) return
         selection = null
         hoveredTitle = ""
         message = ""
@@ -246,6 +247,7 @@ Item {
         Keys.onSpacePressed: activate()
 
         function activate() {
+            if (root.commandPending) return
             root.selection = selected ? null : window
             root.message = ""
         }
@@ -270,6 +272,7 @@ Item {
         MouseArea {
             id: pointer
             anchors.fill: parent
+            enabled: !root.commandPending
             hoverEnabled: true
             preventStealing: true
             cursorShape: root.dragged ? Qt.ClosedHandCursor : Qt.PointingHandCursor
@@ -332,7 +335,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            enabled: !card.isScratchpad || root.selection !== null
+            enabled: !root.commandPending && (!card.isScratchpad || root.selection !== null)
             cursorShape: Qt.PointingHandCursor
             onClicked: root.activateDestination(card.destination)
         }
@@ -422,7 +425,10 @@ Item {
                     enabled: root.opened
                     NumberAnimation { duration: Commons.Style.duration(170); easing.type: Easing.OutCubic }
                 }
-                MouseArea { anchors.fill: parent }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: root.commandPending ? Qt.BusyCursor : Qt.ArrowCursor
+                }
 
                 ColumnLayout {
                     id: body
@@ -516,7 +522,8 @@ Item {
                         Layout.preferredHeight: Commons.Style.space(20)
                         elide: Text.ElideRight
                         color: root.message ? Commons.Color.urgent : root.quiet
-                        text: root.message || root.hoveredTitle || (root.selection
+                        text: root.commandPending ? "Applying workspace change…"
+                            : root.message || root.hoveredTitle || (root.selection
                             ? "Moving " + root.selection.title : "")
                     }
                 }
