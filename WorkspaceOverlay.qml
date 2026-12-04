@@ -133,7 +133,7 @@ Item {
         hoveredTitle = ""
         message = ""
         workspaceProcess.errorMessage = errorMessage
-        workspaceProcess.onSuccess = onSuccess
+        workspaceProcess.successCallback = onSuccess
         workspaceProcess.command = ["hyprctl", "eval", script]
         workspaceProcess.running = true
     }
@@ -151,14 +151,14 @@ Item {
     Process {
         id: workspaceProcess
         property string errorMessage: ""
-        property var onSuccess
+        property var successCallback: null
         stdout: StdioCollector { id: commandOutput }
         onExited: function(exitCode) {
             if (exitCode !== 0 || commandOutput.text.trim() !== "ok")
                 root.message = errorMessage
-            else if (onSuccess)
-                onSuccess()
-            onSuccess = null
+            else if (successCallback)
+                successCallback()
+            successCallback = null
             Hyprland.refreshMonitors()
             Hyprland.refreshWorkspaces()
             Hyprland.refreshToplevels()
@@ -392,8 +392,8 @@ Item {
                                     required property var modelData
                                     readonly property var visibleSlots: root.showAll ? modelData.slots
                                         : modelData.slots.filter((slot, index) => slot.slot ? slot.slot <= 5 : index < 5)
-                                    readonly property var hiddenActive: modelData.slots.find(slot =>
-                                        slot.active && !visibleSlots.includes(slot))
+                                    readonly property var hiddenActive: root.showAll ? undefined : modelData.slots.find(slot =>
+                                        slot.active && !visibleSlots.some(visible => visible.key === slot.key))
                                     Layout.fillWidth: true
                                     spacing: root.gap
 
