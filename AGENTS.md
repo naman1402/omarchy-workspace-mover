@@ -10,6 +10,10 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   workspace cards by connected screen and highlight each screen's current slot.
 - Activating a workspace card switches to it while the overview stays open.
   When a window is selected, activating a card moves that window instead.
+- The compact view shows five slots per monitor. Show all reveals the remaining
+  slots. If an active slot is hidden, its number appears next to the display.
+- Super+Alt+W is the keyboard shortcut on the development machine. Ctrl+Z
+  undoes the last successful window move in the current shell session.
 - Show one app icon per window, with its title available on hover and keyboard
   focus. Drag an icon to any workspace card, including an empty slot, or select
   the icon and choose a destination with the keyboard.
@@ -38,4 +42,7 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   window then clicking a destination, and Escape. The visible workspaces stayed
   selected during the moves.
 - Verified that workspace cards switch slots on either display and update both
-  highlights while the overlay stays open.
+  highlights while the overlay stays open. Clicking laptop slots 3 and 1 from
+  the external display kept the cursor at each click location.
+- Verified Show all and Show fewer, the indicator for a hidden active slot,
+  and Ctrl+Z after reopening the overview and moving into or out of Scratchpad.

@@ -4,7 +4,8 @@ An icon-first overview for moving windows across Omarchy's per-monitor
 workspaces and its shared scratchpad.
 
 Click the Workspace Mover icon next to the workspace indicator. Click a
-numbered workspace card to switch to it with the overview still open.
+numbered workspace card to switch to it while the overview and pointer stay
+on the display where you opened it.
 Each display shows slots 1–5 by default. Choose **Show all** for slots 6–0
 and **Show fewer** to return to the compact view.
 
@@ -33,8 +34,22 @@ omarchy plugin list
 omarchy plugin enable "$id" --section left --after omarchy.workspaces
 ```
 
+### Keyboard shortcut
+
+Add this to `~/.config/hypr/bindings.lua` for **Super+Alt+W**. Choose another
+key if this one is already taken.
+
+```lua
+o.bind("SUPER + ALT + W", "Toggle Workspace Mover", "omarchy-shell shell toggle io.github.naman1402.workspace-mover")
+```
+
+Run `hyprctl reload` and `hyprctl configerrors`.
+
+## Remove
+
 Remove it with `omarchy plugin remove io.github.naman1402.workspace-mover`.
 The plugin keeps no copy of your window list on disk.
+Remove the matching line from `bindings.lua` if you added the shortcut.
 
 Omarchy can suppress bar clicks on a workspace with a fullscreen window.
 Open the overview from a workspace where the bar accepts input. Run
