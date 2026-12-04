@@ -15,6 +15,7 @@ from one overview.
   **Scratchpad**. Move multiple windows with one drag per window. The Scratchpad
   is shared across displays and matches Omarchy's **Super+S** and
   **Super+Alt+S** shortcuts.
+- Hold a window near the top or bottom edge of the list to scroll while dragging.
 - Each display defaults to slots 1–5. **Show all** adds slots 6–0. The display
   label shows the active slot number when that slot is hidden.
 - **Icons only** is on by default. Turn it off for a wider popup with window

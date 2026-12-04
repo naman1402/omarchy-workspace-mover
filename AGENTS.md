@@ -22,6 +22,8 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   file under the Omarchy state directory.
 - Drag one window at a time to any workspace card, including an empty slot, or
   select the window and choose a destination with the keyboard.
+- Pause new drags while a workspace command is running. Scroll to reveal
+  keyboard focus and scroll at the list edges during a drag.
 - Show the shared Omarchy scratchpad as a drop target. Windows parked with the
   usual Omarchy keybindings are visible and can be moved back to a normal slot.
 - Keep the overview open after moves and let Escape dismiss it. Let Hyprland

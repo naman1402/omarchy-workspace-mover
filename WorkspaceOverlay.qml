@@ -102,9 +102,13 @@ Item {
                 if (root.dragged === window) root.dragImage = result
             })
         }
-        const inViewport = viewport.mapFromItem(surface, point)
+        updateDropTarget()
+    }
+
+    function updateDropTarget() {
+        const inViewport = viewport.mapFromItem(surface, dragPoint)
         dropTarget = viewport.contains(inViewport) ? targets.find(target =>
-            target.destination.key !== window.source && target.contains(target.mapFromItem(surface, point))) || null : null
+            target.destination.key !== dragged.source && target.contains(target.mapFromItem(surface, dragPoint))) || null : null
     }
 
     function cancelDrag() {
@@ -202,6 +206,7 @@ Item {
             color: Commons.Color.menu.selectedBackground
             border.color: toggle.activeFocus || toggle.hovered ? root.accent : Qt.alpha(root.ink, 0.16)
         }
+        onActiveFocusChanged: if (activeFocus) viewport.reveal(toggle)
     }
 
     component WindowPreview: Item {
@@ -242,7 +247,11 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: window.title
         Accessible.onPressAction: activate()
-        onActiveFocusChanged: if (activeFocus) root.hoveredTitle = window.title
+        onActiveFocusChanged: {
+            if (!activeFocus) return
+            root.hoveredTitle = window.title
+            viewport.reveal(tile)
+        }
         Keys.onReturnPressed: activate()
         Keys.onSpacePressed: activate()
 
@@ -325,6 +334,7 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: isScratchpad ? "Scratchpad" : destination.monitor + " workspace " + destination.label
         Accessible.onPressAction: root.activateDestination(destination)
+        onActiveFocusChanged: if (activeFocus) viewport.reveal(card)
         Keys.onReturnPressed: root.activateDestination(destination)
         Keys.onSpacePressed: root.activateDestination(destination)
         Component.onCompleted: root.targets.push(card)
@@ -445,6 +455,39 @@ Item {
                         contentHeight: stacks.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
+
+                        readonly property real dragScrollStep: {
+                            if (!root.dragged || contentHeight <= height) return 0
+                            const point = mapFromItem(surface, root.dragPoint)
+                            if (!contains(point)) return 0
+                            const edge = Math.min(height / 2, Commons.Style.space(36))
+                            const step = Commons.Style.space(9)
+                            if (point.y < edge && contentY > 0) return -step
+                            if (point.y > height - edge && contentY < contentHeight - height) return step
+                            return 0
+                        }
+
+                        function boundedContentY(y) {
+                            return Math.max(0, Math.min(y, contentHeight - height))
+                        }
+
+                        function reveal(item) {
+                            const top = item.mapToItem(contentItem, 0, 0).y
+                            const bottom = top + item.height
+                            if (top < contentY || item.height > height)
+                                contentY = boundedContentY(top)
+                            else if (bottom > contentY + height)
+                                contentY = boundedContentY(bottom - height)
+                        }
+
+                        onContentYChanged: if (root.dragged) root.updateDropTarget()
+
+                        Timer {
+                            interval: 16
+                            repeat: true
+                            running: viewport.dragScrollStep !== 0
+                            onTriggered: viewport.contentY = viewport.boundedContentY(viewport.contentY + viewport.dragScrollStep)
+                        }
 
                         ColumnLayout {
                             id: stacks
