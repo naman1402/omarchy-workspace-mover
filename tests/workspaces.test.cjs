@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict")
 const { test } = require("node:test")
-const { monitorBlocks, monitorGroups, moveScript, scratchpad } = require("../Workspaces.js")
+const { monitorBlocks, monitorGroups, focusScript, moveScript, scratchpad } = require("../Workspaces.js")
 
 test("local slot numbers map to distinct workspace IDs", () => {
     const laptop = { name: "eDP-1", x: 1920, y: 0, activeWorkspace: { id: 1 } }
@@ -33,4 +33,12 @@ test("move instructions validate addresses and workspace targets", () => {
     assert.match(moveScript("0xabc", "1", target), /follow = false/)
     assert.match(moveScript("0xabc", scratchpad, target), /window\.workspace\.name == "special:scratchpad"/)
     assert.match(moveScript("0xabc", "1", { key: scratchpad }), /local dest = "special:scratchpad"/)
+})
+
+test("workspace activation validates the destination and can open an empty slot", () => {
+    const target = { key: "13", slot: 3, monitor: "HDMI-A-1" }
+    assert.equal(focusScript({ ...target, monitor: 'bad"' }), "")
+    assert.equal(focusScript({ ...target, key: scratchpad }), "")
+    assert.match(focusScript(target), /o\.workspaces\.focus\(3, output\)/)
+    assert.match(focusScript({ key: "24", monitor: "HDMI-A-1" }), /Destination workspace no longer exists/)
 })

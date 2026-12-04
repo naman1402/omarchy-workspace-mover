@@ -98,14 +98,25 @@ Item {
     }
 
     function move(window, destination) {
-        if (!window || !destination || moveProcess.running) return
-        const script = Workspaces.moveScript(window.address, window.source, destination)
-        if (!script) return
+        if (!window || !destination) return
+        runWorkspaceCommand(Workspaces.moveScript(window.address, window.source, destination),
+            "Could not move this window. Check its current workspace and try again.")
+    }
+
+    function activateDestination(destination) {
+        if (selection) move(selection, destination)
+        else if (destination.key !== Workspaces.scratchpad)
+            runWorkspaceCommand(Workspaces.focusScript(destination), "Could not switch to this workspace.")
+    }
+
+    function runWorkspaceCommand(script, errorMessage) {
+        if (!script || workspaceProcess.running) return
         selection = null
         hoveredTitle = ""
         message = ""
-        moveProcess.command = ["hyprctl", "eval", script]
-        moveProcess.running = true
+        workspaceProcess.errorMessage = errorMessage
+        workspaceProcess.command = ["hyprctl", "eval", script]
+        workspaceProcess.running = true
     }
 
     FileView {
@@ -119,11 +130,13 @@ Item {
     }
 
     Process {
-        id: moveProcess
-        stdout: StdioCollector { id: moveOutput }
+        id: workspaceProcess
+        property string errorMessage: ""
+        stdout: StdioCollector { id: commandOutput }
         onExited: function(exitCode) {
-            if (exitCode !== 0 || moveOutput.text.trim() !== "ok")
-                root.message = "Could not move this window. Check its current workspace and try again."
+            if (exitCode !== 0 || commandOutput.text.trim() !== "ok")
+                root.message = errorMessage
+            Hyprland.refreshMonitors()
             Hyprland.refreshWorkspaces()
             Hyprland.refreshToplevels()
         }
@@ -220,9 +233,9 @@ Item {
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: isScratchpad ? "Scratchpad" : destination.monitor + " workspace " + destination.label
-        Accessible.onPressAction: root.move(root.selection, destination)
-        Keys.onReturnPressed: root.move(root.selection, destination)
-        Keys.onSpacePressed: root.move(root.selection, destination)
+        Accessible.onPressAction: root.activateDestination(destination)
+        Keys.onReturnPressed: root.activateDestination(destination)
+        Keys.onSpacePressed: root.activateDestination(destination)
         Component.onCompleted: root.targets.push(card)
         Component.onDestruction: {
             if (root.dropTarget === card) root.dropTarget = null
@@ -231,9 +244,9 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            enabled: root.selection !== null
+            enabled: !card.isScratchpad || root.selection !== null
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.move(root.selection, card.destination)
+            onClicked: root.activateDestination(card.destination)
         }
 
         ColumnLayout {

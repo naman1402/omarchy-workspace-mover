@@ -8,6 +8,8 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
 
 - A new bar icon opens an overlay on the focused display. Group numbered
   workspace cards by connected screen and highlight each screen's current slot.
+- Activating a workspace card switches to it while the overview stays open.
+  When a window is selected, activating a card moves that window instead.
 - Show one app icon per window, with its title available on hover and keyboard
   focus. Drag an icon to any workspace card, including an empty slot, or select
   the icon and choose a destination with the keyboard.
@@ -35,3 +37,5 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   display, drop cancellation, moving into and out of Scratchpad, selecting a
   window then clicking a destination, and Escape. The visible workspaces stayed
   selected during the moves.
+- Verified that workspace cards switch slots on either display and update both
+  highlights while the overlay stays open.

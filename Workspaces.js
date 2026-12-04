@@ -20,7 +20,7 @@ function monitorGroups(monitors, workspaces, blocks) {
                 const id = block * 10 + slot
                 const assigned = workspaces.find(workspace => workspace.id === id)
                 if (!assigned || assigned.monitor?.name === monitor.name)
-                    slots.push({ key: String(id), label: String(slot % 10), monitor: monitor.name, active: id === activeId })
+                    slots.push({ key: String(id), slot, label: String(slot % 10), monitor: monitor.name, active: id === activeId })
             }
         }
 
@@ -35,13 +35,46 @@ function monitorGroups(monitors, workspaces, blocks) {
     })
 }
 
+function isWorkspace(key) {
+    return typeof key === "string" && /^[1-9]\d*$/.test(key) && Number.isSafeInteger(Number(key))
+}
+
+function isMonitor(name) {
+    return typeof name === "string" && /^[\w.:-]+$/.test(name)
+}
+
+function focusScript(destination) {
+    if (!isWorkspace(destination.key) || !isMonitor(destination.monitor)) return ""
+    const slot = Number.isInteger(destination.slot) && destination.slot >= 1 && destination.slot <= 10
+        ? destination.slot : null
+    return [
+        'local dest = "' + destination.key + '"',
+        'local output = "' + destination.monitor + '"',
+        'local monitor = hl.get_monitor(output)',
+        'assert(monitor, "Destination display disconnected")',
+        'local workspace = hl.get_workspace(dest)',
+        'if workspace then',
+        '  assert(workspace.monitor and workspace.monitor.name == output, "Destination workspace moved")',
+        '  if not monitor.active_workspace or monitor.active_workspace.id ~= workspace.id then',
+        '    hl.dispatch(hl.dsp.focus({ workspace = dest }))',
+        '  elseif not monitor.focused then',
+        '    hl.dispatch(hl.dsp.focus({ monitor = output }))',
+        '  end',
+        'else',
+        ...(slot === null ? ['  error("Destination workspace no longer exists")'] : [
+            '  assert(o.workspaces.workspace_id(monitor, ' + slot + ') == tonumber(dest), "Destination slot changed")',
+            '  hl.dispatch(o.workspaces.focus(' + slot + ', output))'
+        ]),
+        'end'
+    ].join("\n")
+}
+
 function moveScript(address, source, destination) {
     if (!/^0x[\da-f]+$/i.test(address) || !destination || source === destination.key)
         return ""
-    const isWorkspace = key => /^[1-9]\d*$/.test(key) && Number.isSafeInteger(Number(key))
     const isTargetScratchpad = destination.key === scratchpad
     if ((!isWorkspace(source) && source !== scratchpad)
-        || (!isTargetScratchpad && (!isWorkspace(destination.key) || !/^[\w.:-]+$/.test(destination.monitor))))
+        || (!isTargetScratchpad && (!isWorkspace(destination.key) || !isMonitor(destination.monitor))))
         return ""
 
     const sourceMatch = source === scratchpad ? 'window.workspace.name == "special:scratchpad"'
@@ -77,4 +110,4 @@ function moveScript(address, source, destination) {
     ].join("\n")
 }
 
-if (typeof module !== "undefined") module.exports = { scratchpad, monitorBlocks, monitorGroups, moveScript }
+if (typeof module !== "undefined") module.exports = { scratchpad, monitorBlocks, monitorGroups, focusScript, moveScript }
