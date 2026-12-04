@@ -42,3 +42,13 @@ test("workspace activation validates the destination and can open an empty slot"
     assert.match(focusScript(target), /o\.workspaces\.focus\(3, output\)/)
     assert.match(focusScript({ key: "24", monitor: "HDMI-A-1" }), /Destination workspace no longer exists/)
 })
+
+test("workspace activation records the cursor before focusing and restores it after", () => {
+    const script = focusScript({ key: "3", slot: 3, monitor: "eDP-1" })
+    const record = script.indexOf("local pointer = hl.get_cursor_pos()")
+    const focusExisting = script.indexOf("hl.dsp.focus({ workspace = dest })")
+    const focusEmpty = script.indexOf("o.workspaces.focus(3, output)")
+    const restore = script.indexOf("hl.dsp.cursor.move({ x = pointer.x, y = pointer.y })")
+    assert.ok(record >= 0 && record < focusExisting)
+    assert.ok(focusExisting < focusEmpty && focusEmpty < restore)
+})

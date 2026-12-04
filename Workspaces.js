@@ -52,6 +52,8 @@ function focusScript(destination) {
         'local output = "' + destination.monitor + '"',
         'local monitor = hl.get_monitor(output)',
         'assert(monitor, "Destination display disconnected")',
+        // Workspace focus can warp the pointer away from the still-open overlay.
+        'local pointer = hl.get_cursor_pos()',
         'local workspace = hl.get_workspace(dest)',
         'if workspace then',
         '  assert(workspace.monitor and workspace.monitor.name == output, "Destination workspace moved")',
@@ -65,6 +67,10 @@ function focusScript(destination) {
             '  assert(o.workspaces.workspace_id(monitor, ' + slot + ') == tonumber(dest), "Destination slot changed")',
             '  hl.dispatch(o.workspaces.focus(' + slot + ', output))'
         ]),
+        'end',
+        'local current = hl.get_cursor_pos()',
+        'if current.x ~= pointer.x or current.y ~= pointer.y then',
+        '  hl.dispatch(hl.dsp.cursor.move({ x = pointer.x, y = pointer.y }))',
         'end'
     ].join("\n")
 }
