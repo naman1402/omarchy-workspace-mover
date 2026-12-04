@@ -1,0 +1,80 @@
+const scratchpad = "special:scratchpad"
+
+function monitorBlocks(text) {
+    const blocks = Object.create(null)
+    for (const line of String(text || "").split("\n")) {
+        const [block, connector] = line.split("\t")
+        if (/^\d+$/.test(block) && Number.isSafeInteger(Number(block) * 10 + 10) && connector)
+            blocks[connector] = Number(block)
+    }
+    return blocks
+}
+
+function monitorGroups(monitors, workspaces, blocks) {
+    return Array.from(monitors).sort((a, b) => a.x - b.x || a.y - b.y).map(monitor => {
+        const activeId = monitor.activeWorkspace?.id
+        const block = blocks[monitor.name]
+        const slots = []
+        if (block !== undefined) {
+            for (let slot = 1; slot <= 10; slot++) {
+                const id = block * 10 + slot
+                const assigned = workspaces.find(workspace => workspace.id === id)
+                if (!assigned || assigned.monitor?.name === monitor.name)
+                    slots.push({ key: String(id), label: String(slot % 10), monitor: monitor.name, active: id === activeId })
+            }
+        }
+
+        for (const workspace of workspaces) {
+            if (workspace.id < 1 || workspace.monitor?.name !== monitor.name) continue
+            const key = String(workspace.id)
+            if (!slots.some(slot => slot.key === key))
+                slots.push({ key, label: key, monitor: monitor.name, active: workspace.id === activeId })
+        }
+        const label = /^(eDP|LVDS|DSI)-/i.test(monitor.name) ? "Laptop" : "External display"
+        return { name: monitor.name, label, slots }
+    })
+}
+
+function moveScript(address, source, destination) {
+    if (!/^0x[\da-f]+$/i.test(address) || !destination || source === destination.key)
+        return ""
+    const isWorkspace = key => /^[1-9]\d*$/.test(key) && Number.isSafeInteger(Number(key))
+    const isTargetScratchpad = destination.key === scratchpad
+    if ((!isWorkspace(source) && source !== scratchpad)
+        || (!isTargetScratchpad && (!isWorkspace(destination.key) || !/^[\w.:-]+$/.test(destination.monitor))))
+        return ""
+
+    const sourceMatch = source === scratchpad ? 'window.workspace.name == "special:scratchpad"'
+        : 'window.workspace.id == ' + source
+    const destinationMatch = isTargetScratchpad ? 'window.workspace.name == "special:scratchpad"'
+        : 'window.workspace.id == ' + destination.key
+
+    return [
+        'local selector = "address:' + address + '"',
+        'local dest = "' + destination.key + '"',
+        'local window = hl.get_window(selector)',
+        'assert(window and window.workspace and (' + sourceMatch + '), "Window is no longer at the source")',
+        ...(!isTargetScratchpad ? [
+            'local output = "' + destination.monitor + '"',
+            'assert(hl.get_monitor(output), "Destination display disconnected")',
+            'local before = hl.get_workspace(dest)',
+            'assert(not before or (before.monitor and before.monitor.name == output), "Destination workspace moved")'
+        ] : []),
+        'hl.dispatch(hl.dsp.window.move({ window = selector, workspace = dest, follow = false }))',
+        'window = hl.get_window(selector)',
+        'assert(window and window.workspace and (' + destinationMatch + '), "Window move was rejected")',
+        ...(!isTargetScratchpad ? [
+            'local after = window.workspace',
+            'if not before and after.monitor and after.monitor.name ~= output then',
+            '  hl.dispatch(hl.dsp.workspace.move({ workspace = dest, monitor = output }))',
+            'end',
+            'after = hl.get_workspace(dest)',
+            'if not after or not after.monitor or after.monitor.name ~= output then',
+            '  hl.dispatch(hl.dsp.window.move({ window = selector, workspace = "' + source + '", follow = false }))',
+            '  error("Could not assign the workspace to its display")',
+            'end'
+        ] : [])
+    ].join("\n")
+}
+
+if (typeof module !== "undefined") module.exports = { scratchpad, monitorBlocks, monitorGroups, moveScript }

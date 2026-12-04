@@ -1,0 +1,393 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.Commons as Commons
+import "Workspaces.js" as Workspaces
+
+Item {
+    id: root
+
+    property var shell: null
+    property bool opened: false
+    property ShellScreen output: null
+    property var blocks: ({})
+    property var targets: []
+    property var selection: null
+    property var dragged: null
+    property point dragPoint
+    property var dropTarget: null
+    property string hoveredTitle: ""
+    property string message: ""
+
+    readonly property int gap: Commons.Style.space(8)
+    readonly property color ink: Commons.Color.menu.text
+    readonly property color quiet: Qt.alpha(ink, 0.68)
+    readonly property color accent: Commons.Color.accent
+    readonly property var groups: opened
+        ? Workspaces.monitorGroups(Hyprland.monitors.values, Array.from(Hyprland.workspaces.values), blocks) : []
+    readonly property var windows: {
+        const items = []
+        if (!opened) return items
+        const toplevels = Hyprland.toplevels.values
+        for (let i = 0; i < toplevels.length; i++) {
+            const window = toplevels[i]
+            const data = window.lastIpcObject
+            const workspace = window.workspace
+            if (!workspace || !data || !/^0x[\da-f]+$/i.test(data.address)
+                || (workspace.id < 1 && workspace.name !== Workspaces.scratchpad)) continue
+            items.push({
+                address: data.address,
+                source: workspace.id > 0 ? String(workspace.id) : Workspaces.scratchpad,
+                title: window.title || String(data.class || "Window"),
+                app: String(data.class || data.initialClass || "")
+            })
+        }
+        return items
+    }
+
+    function open() {
+        const focused = Hyprland.focusedMonitor
+        output = Quickshell.screens.find(screen => screen.name === focused?.name)
+            || Quickshell.screens[0] || null
+        if (!output) return
+        selection = null
+        hoveredTitle = ""
+        message = ""
+        Hyprland.refreshMonitors()
+        Hyprland.refreshWorkspaces()
+        Hyprland.refreshToplevels()
+        opened = true
+        Qt.callLater(() => surface.forceActiveFocus())
+    }
+
+    function close() {
+        opened = false
+        cancelDrag()
+    }
+
+    function dismiss() {
+        if (dragged) {
+            cancelDrag()
+            return
+        }
+        close()
+        if (shell) shell.hide("io.github.naman1402.workspace-mover")
+    }
+
+    function iconPath(app) {
+        const desktop = DesktopEntries.heuristicLookup(app)
+        return Quickshell.iconPath(desktop?.icon || app, "application-x-executable")
+    }
+
+    function updateDrag(window, point) {
+        dragged = window
+        dragPoint = point
+        const inViewport = viewport.mapFromItem(surface, point)
+        dropTarget = viewport.contains(inViewport) ? targets.find(target =>
+            target.destination.key !== window.source && target.contains(target.mapFromItem(surface, point))) || null : null
+    }
+
+    function cancelDrag() {
+        dragged = null
+        dropTarget = null
+    }
+
+    function move(window, destination) {
+        if (!window || !destination || moveProcess.running) return
+        const script = Workspaces.moveScript(window.address, window.source, destination)
+        if (!script) return
+        selection = null
+        hoveredTitle = ""
+        message = ""
+        moveProcess.command = ["hyprctl", "eval", script]
+        moveProcess.running = true
+    }
+
+    FileView {
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
+            + "/omarchy/monitor-workspaces"
+        watchChanges: true
+        printErrors: false
+        onLoaded: root.blocks = Workspaces.monitorBlocks(text())
+        onFileChanged: reload()
+        onLoadFailed: root.blocks = ({})
+    }
+
+    Process {
+        id: moveProcess
+        stdout: StdioCollector { id: moveOutput }
+        onExited: function(exitCode) {
+            if (exitCode !== 0 || moveOutput.text.trim() !== "ok")
+                root.message = "Could not move this window. Check its current workspace and try again."
+            Hyprland.refreshWorkspaces()
+            Hyprland.refreshToplevels()
+        }
+    }
+
+    component Label: Text {
+        textFormat: Text.PlainText
+        color: root.ink
+        font.family: Commons.Style.font.family
+        font.pixelSize: Commons.Style.font.body
+    }
+
+    component WindowIcon: Rectangle {
+        id: tile
+        required property var window
+        readonly property bool selected: root.selection?.address === window.address
+
+        width: Commons.Style.space(30)
+        height: width
+        radius: root.gap / 2
+        activeFocusOnTab: true
+        color: selected || pointer.containsMouse || activeFocus ? Qt.alpha(root.accent, 0.22) : "transparent"
+        opacity: root.dragged?.address === window.address ? 0.35 : 1
+        Accessible.role: Accessible.Button
+        Accessible.name: window.title
+        Accessible.onPressAction: activate()
+        onActiveFocusChanged: if (activeFocus) root.hoveredTitle = window.title
+        Keys.onReturnPressed: activate()
+        Keys.onSpacePressed: activate()
+
+        function activate() {
+            root.selection = selected ? null : window
+            root.message = ""
+        }
+
+        Image {
+            anchors.centerIn: parent
+            width: Commons.Style.space(23)
+            height: width
+            source: root.iconPath(tile.window.app)
+            fillMode: Image.PreserveAspectFit
+        }
+
+        MouseArea {
+            id: pointer
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: root.dragged ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+            property point pressPoint
+            property bool moved: false
+            onEntered: root.hoveredTitle = tile.window.title
+            onExited: if (root.hoveredTitle === tile.window.title) root.hoveredTitle = ""
+            onPressed: mouse => {
+                pressPoint = Qt.point(mouse.x, mouse.y)
+                moved = false
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return
+                if (!moved && Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) < root.gap)
+                    return
+                moved = true
+                root.updateDrag(tile.window, mapToItem(surface, mouse.x, mouse.y))
+            }
+            onReleased: mouse => {
+                if (moved && root.dragged?.address === tile.window.address) {
+                    root.updateDrag(tile.window, mapToItem(surface, mouse.x, mouse.y))
+                    const target = root.dropTarget?.destination
+                    root.cancelDrag()
+                    root.move(tile.window, target)
+                } else if (!moved && containsMouse) {
+                    tile.forceActiveFocus()
+                    tile.activate()
+                }
+            }
+            onCanceled: if (root.dragged?.address === tile.window.address) root.cancelDrag()
+        }
+        Component.onDestruction: if (root.dragged?.address === window.address) root.cancelDrag()
+    }
+
+    component WorkspaceCard: Rectangle {
+        id: card
+        required property var destination
+        readonly property var items: root.windows.filter(window => window.source === destination.key)
+        readonly property bool targeted: root.dropTarget === card
+        readonly property bool isScratchpad: destination.key === Workspaces.scratchpad
+
+        implicitHeight: Math.max(Commons.Style.space(74), content.implicitHeight + root.gap * 2)
+        Layout.fillWidth: true
+        radius: root.gap
+        color: targeted ? Qt.alpha(root.accent, 0.26) : Commons.Color.menu.selectedBackground
+        border.color: targeted || activeFocus || destination.active ? root.accent : Qt.alpha(root.ink, 0.16)
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: isScratchpad ? "Scratchpad" : destination.monitor + " workspace " + destination.label
+        Accessible.onPressAction: root.move(root.selection, destination)
+        Keys.onReturnPressed: root.move(root.selection, destination)
+        Keys.onSpacePressed: root.move(root.selection, destination)
+        Component.onCompleted: root.targets.push(card)
+        Component.onDestruction: {
+            if (root.dropTarget === card) root.dropTarget = null
+            root.targets = root.targets.filter(target => target !== card)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.selection !== null
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.move(root.selection, card.destination)
+        }
+
+        ColumnLayout {
+            id: content
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: root.gap
+            spacing: root.gap / 2
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    text: card.destination.label
+                    font.bold: true
+                    color: card.destination.active || card.targeted ? root.accent : root.ink
+                }
+                Item { Layout.fillWidth: true }
+                Label {
+                    visible: card.destination.active || card.isScratchpad
+                    text: card.isScratchpad ? String(card.items.length) : "●"
+                    color: card.destination.active ? root.accent : root.quiet
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.max(Commons.Style.space(30), implicitHeight)
+                spacing: root.gap / 4
+                Repeater {
+                    model: card.items
+                    WindowIcon {
+                        required property var modelData
+                        window: modelData
+                    }
+                }
+            }
+        }
+    }
+
+    PanelWindow {
+        id: panel
+        screen: root.output
+        visible: root.opened
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.namespace: "omarchy-workspace-mover"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+        FocusScope {
+            id: surface
+            anchors.fill: parent
+            Keys.onEscapePressed: root.dismiss()
+
+            Rectangle {
+                anchors.fill: parent
+                color: Commons.Color.menu.scrim
+                MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
+            }
+
+            Rectangle {
+                id: frame
+                anchors.centerIn: parent
+                width: Math.min(Commons.Style.space(780), surface.width - root.gap * 4)
+                height: Math.min(body.implicitHeight + root.gap * 4, surface.height - root.gap * 4)
+                radius: Math.max(root.gap, Commons.Style.cornerRadius)
+                color: Commons.Color.menu.background
+                border.color: Qt.alpha(root.ink, 0.22)
+                MouseArea { anchors.fill: parent }
+
+                ColumnLayout {
+                    id: body
+                    anchors.fill: parent
+                    anchors.margins: root.gap * 2
+                    spacing: root.gap
+
+                    Label {
+                        text: "Workspace Mover"
+                        font.bold: true
+                        font.pixelSize: Commons.Style.space(19)
+                    }
+
+                    Flickable {
+                        id: viewport
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: stacks.implicitHeight
+                        contentWidth: width
+                        contentHeight: stacks.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+
+                        ColumnLayout {
+                            id: stacks
+                            width: viewport.width
+                            spacing: root.gap * 2
+
+                            Repeater {
+                                model: root.groups
+                                ColumnLayout {
+                                    id: section
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: root.gap
+
+                                    RowLayout {
+                                        Label { text: section.modelData.label; font.bold: true }
+                                        Label { text: section.modelData.name; color: root.quiet }
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: Math.max(1, Math.min(5, Math.floor(stacks.width / Commons.Style.space(120))))
+                                        uniformCellWidths: true
+                                        rowSpacing: root.gap
+                                        columnSpacing: root.gap
+                                        Repeater {
+                                            model: section.modelData.slots
+                                            WorkspaceCard {
+                                                required property var modelData
+                                                destination: modelData
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            WorkspaceCard {
+                                destination: ({ key: Workspaces.scratchpad, label: "Scratchpad", active: false })
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        color: root.message ? Commons.Color.urgent : root.quiet
+                        text: root.message || root.hoveredTitle || (root.selection
+                            ? "Choose a workspace for " + root.selection.title
+                            : "Drag a window or select it and choose a workspace")
+                    }
+                }
+            }
+
+            Image {
+                x: root.dragPoint.x - width / 2
+                y: root.dragPoint.y - height / 2
+                width: Commons.Style.space(32)
+                height: width
+                source: root.dragged ? root.iconPath(root.dragged.app) : ""
+                visible: root.dragged !== null
+                fillMode: Image.PreserveAspectFit
+                z: 2
+            }
+        }
+    }
+}

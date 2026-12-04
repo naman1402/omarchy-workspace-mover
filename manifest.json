@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.naman1402.workspace-mover",
+  "name": "Workspace Mover",
+  "version": "0.1.0",
+  "author": "naman1402",
+  "license": "MIT",
+  "description": "Move windows between monitor workspaces and the Omarchy scratchpad.",
+  "kinds": ["bar-widget", "overlay"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml",
+    "overlay": "WorkspaceOverlay.qml"
+  },
+  "barWidget": {
+    "displayName": "Workspace Mover",
+    "category": "Productivity",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
