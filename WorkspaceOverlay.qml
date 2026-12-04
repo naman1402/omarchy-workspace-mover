@@ -15,12 +15,14 @@ Item {
     property var shell: null
     property bool opened: false
     property bool showAll: false
+    property bool iconsOnly: true
     property ShellScreen output: null
     property var blocks: ({})
     property var targets: []
     property var selection: null
     property var lastMove: null
     property var dragged: null
+    property var dragImage: null
     property point dragPoint
     property var dropTarget: null
     property string hoveredTitle: ""
@@ -47,7 +49,8 @@ Item {
                 source: workspace.id > 0 ? String(workspace.id) : Workspaces.scratchpad,
                 monitor: workspace.monitor?.name || "",
                 title: window.title || String(data.class || "Window"),
-                app: String(data.class || data.initialClass || "")
+                app: String(data.class || data.initialClass || ""),
+                captureSource: window.wayland
             })
         }
         return items
@@ -59,6 +62,7 @@ Item {
             || Quickshell.screens[0] || null
         if (!output) return
         showAll = false
+        iconsOnly = true
         selection = null
         hoveredTitle = ""
         message = ""
@@ -89,9 +93,15 @@ Item {
         return Quickshell.iconPath(desktop?.icon || name, "application-x-executable")
     }
 
-    function updateDrag(window, point) {
+    function updateDrag(window, point, tile) {
+        const started = !dragged
         dragged = window
         dragPoint = point
+        if (started && !iconsOnly) {
+            tile.grabToImage(result => {
+                if (root.dragged === window) root.dragImage = result
+            })
+        }
         const inViewport = viewport.mapFromItem(surface, point)
         dropTarget = viewport.contains(inViewport) ? targets.find(target =>
             target.destination.key !== window.source && target.contains(target.mapFromItem(surface, point))) || null : null
@@ -99,6 +109,7 @@ Item {
 
     function cancelDrag() {
         dragged = null
+        dragImage = null
         dropTarget = null
     }
 
@@ -172,12 +183,9 @@ Item {
         font.pixelSize: Commons.Style.font.body
     }
 
-    component WorkspaceCountToggle: Controls.Button {
+    component ViewToggle: Controls.Button {
         id: toggle
-        text: root.showAll ? "Show fewer" : "Show all"
         checkable: true
-        checked: root.showAll
-        onClicked: root.showAll = checked
         horizontalPadding: root.gap
         verticalPadding: root.gap / 2
         contentItem: Label { text: toggle.text; color: toggle.checked ? root.accent : root.quiet }
@@ -188,16 +196,40 @@ Item {
         }
     }
 
-    component WindowIcon: Rectangle {
+    component WindowPreview: Item {
+        id: previewFrame
+        required property var captureSource
+        readonly property alias hasContent: copy.hasContent
+
+        ScreencopyView {
+            id: copy
+            anchors.centerIn: parent
+            captureSource: previewFrame.captureSource
+            constraintSize: Qt.size(previewFrame.width, previewFrame.height)
+            width: implicitWidth
+            height: implicitHeight
+            paintCursor: false
+            opacity: hasContent ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation { duration: Commons.Style.duration(130); easing.type: Easing.OutCubic }
+            }
+        }
+    }
+
+    component WindowTile: Rectangle {
         id: tile
         required property var window
+        required property real previewWidth
         readonly property bool selected: root.selection?.address === window.address
 
-        width: Commons.Style.space(30)
-        height: width
+        width: root.iconsOnly ? Commons.Style.space(30) : previewWidth
+        height: root.iconsOnly ? width : Math.round(width * 0.62)
         radius: root.gap / 2
         activeFocusOnTab: true
-        color: selected || pointer.containsMouse || activeFocus ? Qt.alpha(root.accent, 0.22) : "transparent"
+        color: selected || pointer.containsMouse || activeFocus ? Qt.alpha(root.accent, 0.22)
+            : root.iconsOnly ? "transparent" : Qt.alpha(root.ink, 0.06)
+        border.color: !root.iconsOnly && (selected || pointer.containsMouse || activeFocus)
+            ? root.accent : "transparent"
         opacity: root.dragged?.address === window.address ? 0.35 : 1
         Accessible.role: Accessible.Button
         Accessible.name: window.title
@@ -211,10 +243,19 @@ Item {
             root.message = ""
         }
 
+        Loader {
+            id: preview
+            anchors.fill: parent
+            anchors.margins: 3
+            active: root.opened && !root.iconsOnly && !!tile.window.captureSource
+            sourceComponent: WindowPreview { captureSource: tile.window.captureSource }
+        }
+
         Image {
             anchors.centerIn: parent
-            width: Commons.Style.space(23)
+            width: Commons.Style.space(root.iconsOnly ? 23 : 32)
             height: width
+            visible: !(preview.item as WindowPreview)?.hasContent
             source: root.iconPath(tile.window.app)
             fillMode: Image.PreserveAspectFit
         }
@@ -238,11 +279,11 @@ Item {
                 if (!moved && Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) < root.gap)
                     return
                 moved = true
-                root.updateDrag(tile.window, mapToItem(surface, mouse.x, mouse.y))
+                root.updateDrag(tile.window, mapToItem(surface, mouse.x, mouse.y), tile)
             }
             onReleased: mouse => {
                 if (moved && root.dragged?.address === tile.window.address) {
-                    root.updateDrag(tile.window, mapToItem(surface, mouse.x, mouse.y))
+                    root.updateDrag(tile.window, mapToItem(surface, mouse.x, mouse.y), tile)
                     const target = root.dropTarget?.destination
                     root.cancelDrag()
                     root.move(tile.window, target)
@@ -263,7 +304,8 @@ Item {
         readonly property bool targeted: root.dropTarget === card
         readonly property bool isScratchpad: destination.key === Workspaces.scratchpad
 
-        implicitHeight: Math.max(Commons.Style.space(74), content.implicitHeight + root.gap * 2)
+        implicitHeight: Math.max(Commons.Style.space(root.iconsOnly || isScratchpad ? 74 : 145),
+            content.implicitHeight + root.gap * 2)
         Layout.fillWidth: true
         radius: root.gap
         color: targeted ? Qt.alpha(root.accent, 0.26) : Commons.Color.menu.selectedBackground
@@ -312,14 +354,18 @@ Item {
             }
 
             Flow {
+                id: tiles
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(Commons.Style.space(30), implicitHeight)
                 spacing: root.gap / 4
                 Repeater {
                     model: card.items
-                    WindowIcon {
+                    WindowTile {
                         required property var modelData
                         window: modelData
+                        previewWidth: Math.max(1, Math.min(Commons.Style.space(208),
+                            Math.floor(card.items.length === 1
+                                ? tiles.width : (tiles.width - tiles.spacing) / 2)))
                     }
                 }
             }
@@ -356,11 +402,21 @@ Item {
             Rectangle {
                 id: frame
                 anchors.centerIn: parent
-                width: Math.min(Commons.Style.space(780), surface.width - root.gap * 4)
-                height: Math.min(body.implicitHeight + root.gap * 4, surface.height - root.gap * 4)
+                width: root.iconsOnly ? Math.min(Commons.Style.space(780), surface.width - root.gap * 4)
+                    : surface.width - root.gap * 4
+                height: root.iconsOnly ? Math.min(body.implicitHeight + root.gap * 4, surface.height - root.gap * 4)
+                    : surface.height - root.gap * 4
                 radius: Math.max(root.gap, Commons.Style.cornerRadius)
                 color: Commons.Color.menu.background
                 border.color: Qt.alpha(root.ink, 0.22)
+                Behavior on width {
+                    enabled: root.opened
+                    NumberAnimation { duration: Commons.Style.duration(170); easing.type: Easing.OutCubic }
+                }
+                Behavior on height {
+                    enabled: root.opened
+                    NumberAnimation { duration: Commons.Style.duration(170); easing.type: Easing.OutCubic }
+                }
                 MouseArea { anchors.fill: parent }
 
                 ColumnLayout {
@@ -410,7 +466,21 @@ Item {
                                             color: root.accent
                                         }
                                         Item { Layout.fillWidth: true }
-                                        WorkspaceCountToggle { visible: section.index === 0 }
+                                        ViewToggle {
+                                            visible: section.index === 0
+                                            text: "Icons only"
+                                            checked: root.iconsOnly
+                                            onClicked: {
+                                                root.iconsOnly = checked
+                                                viewport.contentY = 0
+                                            }
+                                        }
+                                        ViewToggle {
+                                            visible: section.index === 0
+                                            text: root.showAll ? "Show fewer" : "Show all"
+                                            checked: root.showAll
+                                            onClicked: root.showAll = checked
+                                        }
                                     }
 
                                     GridLayout {
@@ -450,9 +520,9 @@ Item {
             Image {
                 x: root.dragPoint.x - width / 2
                 y: root.dragPoint.y - height / 2
-                width: Commons.Style.space(32)
-                height: width
-                source: root.dragged ? root.iconPath(root.dragged.app) : ""
+                width: Commons.Style.space(root.dragImage ? 138 : 32)
+                height: root.dragImage ? Commons.Style.space(86) : width
+                source: root.dragImage ? root.dragImage.url : root.dragged ? root.iconPath(root.dragged.app) : ""
                 visible: root.dragged !== null
                 fillMode: Image.PreserveAspectFit
                 z: 2
