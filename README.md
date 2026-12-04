@@ -1,25 +1,43 @@
 # Workspace Mover
 
-An icon-first overview for moving windows across Omarchy's per-monitor
-workspaces and its shared scratchpad.
+Move windows between displays, workspaces, and the shared Omarchy Scratchpad
+from one overview.
 
-Click the Workspace Mover icon next to the workspace indicator. Click a
-numbered workspace card to switch to it while the overview and pointer stay
-on the display where you opened it.
-Each display shows slots 1–5 by default. Choose **Show all** for slots 6–0
-and **Show fewer** to return to the compact view.
+![Compact overview with two displays and two Scratchpad windows](assets/icons.png)
 
-Drag a window icon to a numbered workspace card or the Scratchpad strip. Hover
-over an icon to see its window title. For keyboard use, use Tab to reach a
-window icon, press Enter or Space to select it, then activate a workspace
-card. **Ctrl+Z** undoes the last window move in the current shell session,
-including moves into and out of Scratchpad. **Esc** closes the overview.
-The scratchpad is the same one used by Super+S and Super+Alt+S.
+## Usage
+
+- Open the overview from the bar icon next to the workspace indicator or with
+  **Super+Alt+W** after setting up the shortcut below.
+- Click a workspace card to switch to it. Each display highlights its active
+  workspace. The overview and pointer stay on the display where you opened it.
+- Drag a window to any numbered card, including an empty workspace, or into
+  **Scratchpad**. Move multiple windows with one drag per window. The Scratchpad
+  is shared across displays and matches Omarchy's **Super+S** and
+  **Super+Alt+S** shortcuts.
+- Each display starts with slots 1–5. **Show all** adds slots 6–0. The display
+  label shows the active slot number when that slot is hidden.
+- **Icons only** is on whenever you open the overview. Turn it off for a
+  full-screen view with window snapshots. Windows without a capture use their
+  app icons. Hover over any icon or snapshot to read its window title.
+
+![Full-screen preview showing snapshots in workspaces and Scratchpad](assets/previews.png)
+
+[Switch between icons and previews (5 s)](assets/switch-views.mp4) ·
+[Move two Scratchpad windows to workspace 3 (4 s)](assets/scratchpad-to-workspace.mp4)
+
+| Shortcut | Action |
+| --- | --- |
+| **Super+Alt+W** | Open or close the overview after adding the binding below. |
+| **Tab**, **Shift+Tab** | Move focus between controls, workspaces, and windows. |
+| **Enter**, **Space** | Select a focused window or activate a focused card. With a window selected, activating a card moves it there. |
+| **Ctrl+Z** | Undo the last successful window move in this shell session. |
+| **Esc** | Close the overview or cancel the current drag. |
 
 ## Install from the checkout
 
-Requires Omarchy 4.5 with Quickshell and Lua-configured Hyprland. Run from
-this repository on the desktop where you want the widget.
+Requires Omarchy 4.5 or later with its bundled Quickshell and Lua-configured
+Hyprland. Run from this repository on the desktop where you want the widget.
 
 ```bash
 id=io.github.naman1402.workspace-mover
@@ -43,14 +61,17 @@ key if this one is already taken.
 o.bind("SUPER + ALT + W", "Toggle Workspace Mover", "omarchy-shell shell toggle io.github.naman1402.workspace-mover")
 ```
 
-Run `hyprctl reload` and `hyprctl configerrors`.
+Run `hyprctl reload` and `hyprctl configerrors`. Use the shortcut to open the
+overview if a fullscreen window intercepts clicks on the bar.
 
 ## Remove
 
 Remove it with `omarchy plugin remove io.github.naman1402.workspace-mover`.
-The plugin keeps no copy of your window list on disk.
 Remove the matching line from `bindings.lua` if you added the shortcut.
 
-Omarchy can suppress bar clicks on a workspace with a fullscreen window.
-Open the overview from a workspace where the bar accepts input. Run
-`node --test tests/workspaces.test.cjs` for the model and move validation tests.
+## Development
+
+Run `node --test tests/workspaces.test.cjs` for the workspace model and its
+move validation. The screenshots and videos use disposable demo windows.
+
+Licensed under the [MIT License](LICENSE).
