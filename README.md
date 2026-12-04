@@ -17,12 +17,13 @@ from one overview.
   **Super+Alt+S** shortcuts.
 - Each display defaults to slots 1–5. **Show all** adds slots 6–0. The display
   label shows the active slot number when that slot is hidden.
-- **Icons only** is on by default. Turn it off for a
-  full-screen view with window snapshots. Windows without a capture use their
-  app icons. Hover over any icon or snapshot to read its window title.
+- **Icons only** is on by default. Turn it off for a wider popup with window
+  snapshots. The popup fits its workspace rows and scrolls when it runs out of
+  room. Windows without a capture use their app icons. Hover over any icon or
+  snapshot to read its window title.
 - The overview remembers both toggles when you reopen it or restart Omarchy Shell.
 
-![Full-screen preview showing snapshots in workspaces and Scratchpad](assets/previews.png)
+![Preview mode showing snapshots in workspaces and Scratchpad](assets/previews.png)
 
 [Switch between icons and previews (5 s)](assets/switch-views.mp4) ·
 [Move two Scratchpad windows to workspace 3 (4 s)](assets/scratchpad-to-workspace.mp4)

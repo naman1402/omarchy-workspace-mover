@@ -409,10 +409,8 @@ Item {
             Rectangle {
                 id: frame
                 anchors.centerIn: parent
-                width: root.iconsOnly ? Math.min(Commons.Style.space(780), surface.width - root.gap * 4)
-                    : surface.width - root.gap * 4
-                height: root.iconsOnly ? Math.min(body.implicitHeight + root.gap * 4, surface.height - root.gap * 4)
-                    : surface.height - root.gap * 4
+                width: Math.min(Commons.Style.space(root.iconsOnly ? 780 : 1240), surface.width - root.gap * 4)
+                height: Math.min(body.implicitHeight + root.gap * 4, surface.height - root.gap * 4)
                 radius: Math.max(root.gap, Commons.Style.cornerRadius)
                 color: Commons.Color.menu.background
                 border.color: Qt.alpha(root.ink, 0.22)
