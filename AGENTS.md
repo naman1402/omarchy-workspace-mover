@@ -14,9 +14,11 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   slots. If an active slot is hidden, its number appears next to the display.
 - Super+Alt+W is the keyboard shortcut on the development machine. Ctrl+Z
   undoes the last successful window move in the current shell session.
-- Start with app icons. Turn off Icons only to open the full-screen view with
+- Default to app icons. Turn off Icons only to open the full-screen view with
   compositor snapshots. Capture only while this view is open. Fall back to the
   app icon if a window has no capture. Window titles appear on hover and focus.
+- Persist Icons only and Show all through QtCore.Settings in a plugin-specific
+  file under the Omarchy state directory.
 - Drag one window at a time to any workspace card, including an empty slot, or
   select the window and choose a destination with the keyboard.
 - Show the shared Omarchy scratchpad as a drop target. Windows parked with the

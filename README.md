@@ -15,11 +15,12 @@ from one overview.
   **Scratchpad**. Move multiple windows with one drag per window. The Scratchpad
   is shared across displays and matches Omarchy's **Super+S** and
   **Super+Alt+S** shortcuts.
-- Each display starts with slots 1–5. **Show all** adds slots 6–0. The display
+- Each display defaults to slots 1–5. **Show all** adds slots 6–0. The display
   label shows the active slot number when that slot is hidden.
-- **Icons only** is on whenever you open the overview. Turn it off for a
+- **Icons only** is on by default. Turn it off for a
   full-screen view with window snapshots. Windows without a capture use their
   app icons. Hover over any icon or snapshot to read its window title.
+- The overview remembers both toggles when you reopen it or restart Omarchy Shell.
 
 ![Full-screen preview showing snapshots in workspaces and Scratchpad](assets/previews.png)
 

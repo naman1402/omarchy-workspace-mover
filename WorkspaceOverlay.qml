@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+import QtCore as Core
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
@@ -14,8 +15,8 @@ Item {
 
     property var shell: null
     property bool opened: false
-    property bool showAll: false
-    property bool iconsOnly: true
+    property alias showAll: preferences.showAll
+    property alias iconsOnly: preferences.iconsOnly
     property ShellScreen output: null
     property var blocks: ({})
     property var targets: []
@@ -61,8 +62,6 @@ Item {
         output = Quickshell.screens.find(screen => screen.name === focused?.name)
             || Quickshell.screens[0] || null
         if (!output) return
-        showAll = false
-        iconsOnly = true
         selection = null
         hoveredTitle = ""
         message = ""
@@ -147,6 +146,14 @@ Item {
         workspaceProcess.successCallback = onSuccess
         workspaceProcess.command = ["hyprctl", "eval", script]
         workspaceProcess.running = true
+    }
+
+    Core.Settings {
+        id: preferences
+        location: Qt.resolvedUrl((Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
+            + "/omarchy/io.github.naman1402.workspace-mover.ini")
+        property bool showAll: false
+        property bool iconsOnly: true
     }
 
     FileView {
