@@ -11,8 +11,9 @@ and **Show fewer** to return to the compact view.
 Drag a window icon to a numbered workspace card or the Scratchpad strip. Hover
 over an icon to see its window title. For keyboard use, use Tab to reach a
 window icon, press Enter or Space to select it, then activate a workspace
-card. Escape closes the overview. The scratchpad is the same one used by
-Super+S and Super+Alt+S.
+card. **Ctrl+Z** undoes the last window move in the current shell session,
+including moves into and out of Scratchpad. **Esc** closes the overview.
+The scratchpad is the same one used by Super+S and Super+Alt+S.
 
 ## Install from the checkout
 

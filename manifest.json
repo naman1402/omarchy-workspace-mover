@@ -11,6 +11,7 @@
     "barWidget": "BarWidget.qml",
     "overlay": "WorkspaceOverlay.qml"
   },
+  "keepLoaded": true,
   "barWidget": {
     "displayName": "Workspace Mover",
     "category": "Productivity",

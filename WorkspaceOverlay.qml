@@ -19,6 +19,7 @@ Item {
     property var blocks: ({})
     property var targets: []
     property var selection: null
+    property var lastMove: null
     property var dragged: null
     property point dragPoint
     property var dropTarget: null
@@ -44,6 +45,7 @@ Item {
             items.push({
                 address: data.address,
                 source: workspace.id > 0 ? String(workspace.id) : Workspaces.scratchpad,
+                monitor: workspace.monitor?.name || "",
                 title: window.title || String(data.class || "Window"),
                 app: String(data.class || data.initialClass || "")
             })
@@ -102,8 +104,21 @@ Item {
 
     function move(window, destination) {
         if (!window || !destination) return
-        runWorkspaceCommand(Workspaces.moveScript(window.address, window.source, destination),
-            "Could not move this window. Check its current workspace and try again.")
+        const move = {
+            address: window.address,
+            origin: { key: window.source, monitor: window.monitor },
+            destination: destination.key
+        }
+        runWorkspaceCommand(Workspaces.moveScript(move.address, move.origin.key, destination),
+            "Could not move this window. Check its current workspace and try again.",
+            () => root.lastMove = move)
+    }
+
+    function undoMove() {
+        if (!lastMove) return
+        runWorkspaceCommand(Workspaces.moveScript(lastMove.address, lastMove.destination, lastMove.origin),
+            "Could not undo the move. The window or workspace may have changed.",
+            () => root.lastMove = null)
     }
 
     function activateDestination(destination) {
@@ -112,12 +127,13 @@ Item {
             runWorkspaceCommand(Workspaces.focusScript(destination), "Could not switch to this workspace.")
     }
 
-    function runWorkspaceCommand(script, errorMessage) {
+    function runWorkspaceCommand(script, errorMessage, onSuccess) {
         if (!script || workspaceProcess.running) return
         selection = null
         hoveredTitle = ""
         message = ""
         workspaceProcess.errorMessage = errorMessage
+        workspaceProcess.onSuccess = onSuccess
         workspaceProcess.command = ["hyprctl", "eval", script]
         workspaceProcess.running = true
     }
@@ -135,10 +151,14 @@ Item {
     Process {
         id: workspaceProcess
         property string errorMessage: ""
+        property var onSuccess
         stdout: StdioCollector { id: commandOutput }
         onExited: function(exitCode) {
             if (exitCode !== 0 || commandOutput.text.trim() !== "ok")
                 root.message = errorMessage
+            else if (onSuccess)
+                onSuccess()
+            onSuccess = null
             Hyprland.refreshMonitors()
             Hyprland.refreshWorkspaces()
             Hyprland.refreshToplevels()
@@ -321,6 +341,11 @@ Item {
             id: surface
             anchors.fill: parent
             Keys.onEscapePressed: root.dismiss()
+            Keys.onPressed: event => {
+                if (!event.matches(StandardKey.Undo)) return
+                event.accepted = true
+                if (!event.isAutoRepeat && !root.dragged) root.undoMove()
+            }
 
             Rectangle {
                 anchors.fill: parent
