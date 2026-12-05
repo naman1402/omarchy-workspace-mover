@@ -3,9 +3,9 @@
 Move windows between displays, workspaces, and the shared Omarchy Scratchpad
 from one overview.
 
-[Watch the 7-second demo](assets/workspace-mover-demo.mp4) to see the popup
-expand into previews, move a Scratchpad window to another display, and undo the
-move.
+The demo shows the preview transition, a cross-display Scratchpad move, and Undo.
+
+https://github.com/user-attachments/assets/24ac6f8b-5243-4f17-a7ba-5e5282147446
 
 ![Compact overview with two displays and two Scratchpad windows](assets/icons.png)
 
@@ -30,9 +30,6 @@ move.
 - The overview remembers both toggles when you reopen it or restart Omarchy Shell.
 
 ![Preview mode showing snapshots in workspaces and Scratchpad](assets/previews.png)
-
-[Switch between icons and previews (5 s)](assets/switch-views.mp4) ·
-[Move two Scratchpad windows to workspace 3 (4 s)](assets/scratchpad-to-workspace.mp4)
 
 | Shortcut | Action |
 | --- | --- |
