@@ -16,8 +16,9 @@ publication. The plugin ID is `io.github.naman1402.workspace-mover`.
   undoes the last successful window move in the current shell session.
 - Default to app icons. Turn off Icons only for a wider popup with compositor
   snapshots. Fit its height to the workspace rows and scroll if they exceed the
-  display. Capture only while previews are open and use app icons when a
-  capture is unavailable. Window titles appear on hover and focus.
+  display. Use four reusable capture views for visible tiles within a shared
+  source-pixel budget. Clear their sources in icon mode or when the popup
+  closes. Window titles appear on hover and focus.
 - Persist Icons only and Show all through QtCore.Settings in a plugin-specific
   file under the Omarchy state directory.
 - Drag one window at a time to any workspace card, including an empty slot, or

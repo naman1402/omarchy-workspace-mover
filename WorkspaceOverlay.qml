@@ -20,6 +20,7 @@ Item {
     property ShellScreen output: null
     property var blocks: ({})
     property var targets: []
+    property var windowTiles: []
     property var selection: null
     property var lastMove: null
     property var dragged: null
@@ -34,6 +35,7 @@ Item {
     readonly property color ink: Commons.Color.menu.text
     readonly property color quiet: Qt.alpha(ink, 0.68)
     readonly property color accent: Commons.Color.accent
+    readonly property var previewTiles: opened && !iconsOnly ? Workspaces.visiblePreviews(windowTiles) : []
     readonly property var groups: opened
         ? Workspaces.monitorGroups(Hyprland.monitors.values, Array.from(Hyprland.workspaces.values), blocks) : []
     readonly property var windows: {
@@ -52,7 +54,8 @@ Item {
                 monitor: workspace.monitor?.name || "",
                 title: window.title || String(data.class || "Window"),
                 app: String(data.class || data.initialClass || ""),
-                captureSource: window.wayland
+                captureSource: window.wayland,
+                capturePixels: Workspaces.previewPixels(data.size, window.monitor?.scale)
             })
         }
         return items
@@ -233,7 +236,10 @@ Item {
         id: tile
         required property var window
         required property real previewWidth
+        property alias previewArea: previewArea
         readonly property bool selected: root.selection?.address === window.address
+        readonly property bool inViewport: viewport.intersectsTile(tile)
+        readonly property int previewPriority: pointer.containsMouse ? 2 : activeFocus ? 1 : 0
 
         width: root.iconsOnly ? Commons.Style.space(30) : previewWidth
         height: root.iconsOnly ? width : Math.round(width * 0.62)
@@ -261,19 +267,17 @@ Item {
             root.message = ""
         }
 
-        Loader {
-            id: preview
+        Item {
+            id: previewArea
             anchors.fill: parent
             anchors.margins: 3
-            active: root.opened && !root.iconsOnly && !!tile.window.captureSource
-            sourceComponent: WindowPreview { captureSource: tile.window.captureSource }
         }
 
         Image {
             anchors.centerIn: parent
             width: Commons.Style.space(root.iconsOnly ? 23 : 32)
             height: width
-            visible: !(preview.item as WindowPreview)?.hasContent
+            visible: !(previewArea.children[0] as WindowPreview)?.hasContent
             source: root.iconPath(tile.window.app)
             fillMode: Image.PreserveAspectFit
         }
@@ -313,7 +317,11 @@ Item {
             }
             onCanceled: if (root.dragged?.address === tile.window.address) root.cancelDrag()
         }
-        Component.onDestruction: if (root.dragged?.address === window.address) root.cancelDrag()
+        Component.onCompleted: root.windowTiles = [...root.windowTiles, tile]
+        Component.onDestruction: {
+            root.windowTiles = root.windowTiles.filter(item => item !== tile)
+            if (root.dragged?.address === window.address) root.cancelDrag()
+        }
     }
 
     component WorkspaceCard: Rectangle {
@@ -471,6 +479,20 @@ Item {
                             return Math.max(0, Math.min(y, contentHeight - height))
                         }
 
+                        function intersectsTile(tile) {
+                            let x = 0
+                            let y = 0
+                            let item = tile
+                            while (item && item !== contentItem) {
+                                x += item.x
+                                y += item.y
+                                item = item.parent
+                            }
+                            return item === contentItem && tile.visible && tile.width > 0 && tile.height > 0
+                                && x < contentX + width && x + tile.width > contentX
+                                && y < contentY + height && y + tile.height > contentY
+                        }
+
                         function reveal(item) {
                             const top = item.mapToItem(contentItem, 0, 0).y
                             const bottom = top + item.height
@@ -568,6 +590,22 @@ Item {
                         text: root.commandPending ? "Applying workspace change…"
                             : root.message || root.hoveredTitle || (root.selection
                             ? "Moving " + root.selection.title : "")
+                    }
+                }
+            }
+
+            // constraintSize scales display only. This pool bounds the source-size capture contexts.
+            Repeater {
+                model: root.opened && !root.iconsOnly ? Workspaces.maxPreviews : 0
+                Item {
+                    id: slot
+                    required property int index
+                    readonly property var tile: root.previewTiles[index] ?? null
+
+                    WindowPreview {
+                        parent: slot.tile?.previewArea ?? slot
+                        anchors.fill: parent
+                        captureSource: slot.tile?.window.captureSource ?? null
                     }
                 }
             }

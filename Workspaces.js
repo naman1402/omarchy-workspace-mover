@@ -1,4 +1,28 @@
 const scratchpad = "special:scratchpad"
+const maxPreviews = 4
+const previewPixelBudget = 16 * 1024 * 1024
+
+function previewPixels(size, scale) {
+    const width = size?.[0]
+    const height = size?.[1]
+    if (![width, height, scale].every(value => Number.isFinite(value) && value > 0)) return 0
+    const factor = Math.max(1, scale)
+    return Math.ceil(width * factor) * Math.ceil(height * factor)
+}
+
+function visiblePreviews(tiles) {
+    const eligible = tiles.filter(tile => tile?.inViewport && tile.window.captureSource && tile.window.capturePixels > 0)
+    eligible.sort((a, b) => b.previewPriority - a.previewPriority)
+    const selected = new Set()
+    let remaining = previewPixelBudget
+    for (const tile of eligible) {
+        if (selected.size === maxPreviews) break
+        if (tile.window.capturePixels > remaining) continue
+        selected.add(tile)
+        remaining -= tile.window.capturePixels
+    }
+    return tiles.filter(tile => selected.has(tile))
+}
 
 function monitorBlocks(text) {
     const blocks = Object.create(null)
@@ -116,4 +140,6 @@ function moveScript(address, source, destination) {
     ].join("\n")
 }
 
-if (typeof module !== "undefined") module.exports = { scratchpad, monitorBlocks, monitorGroups, focusScript, moveScript }
+if (typeof module !== "undefined") module.exports = {
+    scratchpad, maxPreviews, previewPixels, visiblePreviews, monitorBlocks, monitorGroups, focusScript, moveScript
+}

@@ -24,8 +24,9 @@ move.
   label shows the active slot number when that slot is hidden.
 - **Icons only** is on by default. Turn it off for a wider popup with window
   snapshots. The popup fits its workspace rows and scrolls when it runs out of
-  room. Windows without a capture use their app icons. Hover over any icon or
-  snapshot to read its window title.
+  room. Up to four visible tiles share a capture budget, with priority for the
+  tile under the pointer or keyboard focus. Other windows use app icons. Hover
+  over any icon or snapshot to read its window title.
 - The overview remembers both toggles when you reopen it or restart Omarchy Shell.
 
 ![Preview mode showing snapshots in workspaces and Scratchpad](assets/previews.png)
